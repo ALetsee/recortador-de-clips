@@ -1,3 +1,5 @@
 /target
+/publicar
+/rust-local.ps1
 *.exe
 ajustes.ini
