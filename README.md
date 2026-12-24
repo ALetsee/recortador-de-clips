@@ -2,6 +2,8 @@
 
 Programa para Windows, hecho en Rust, que recorta y comprime grabaciones de horas sin subirlas ni copiarlas: el video se abre al momento desde donde está.
 
+![Ventana del Recortador de Clips con un clip de 25 segundos ya guardado](captura.png)
+
 ## Qué hace
 
 - Reproduce el video y salta 1 s, 5 s, 30 s, 1 min o 5 min, o al minuto que escribas.
