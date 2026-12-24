@@ -13,10 +13,13 @@ use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const EXE: &str = "Recortador de Clips.exe";
-const CLAVE: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RecortadorDeClips");
+const EXE: &str = "Zaz.exe";
+const CLAVE: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Zaz");
+/// Cómo se llamaba hasta la 1.1.0.
+const EXE_VIEJO: &str = "Recortador de Clips.exe";
+const CLAVE_VIEJA: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RecortadorDeClips");
 /// FFmpeg primero: si algo falla, el programa viejo sigue con su versión y lo vuelve a intentar.
-static ARCHIVOS: [(&str, &[u8]); 2] = [("ffmpeg.exe", include_bytes!(env!("RECORTADOR_FFMPEG"))), (EXE, include_bytes!(env!("RECORTADOR_PROGRAMA")))];
+static ARCHIVOS: [(&str, &[u8]); 2] = [("ffmpeg.exe", include_bytes!(env!("ZAZ_FFMPEG"))), (EXE, include_bytes!(env!("ZAZ_PROGRAMA")))];
 
 fn abrir_paquete(d: &[u8]) -> Result<Vec<u8>> {
     let (n, d) = d.split_at(8);
@@ -32,6 +35,12 @@ fn abrir_paquete(d: &[u8]) -> Result<Vec<u8>> {
     Ok(r)
 }
 
+/// Un nombre libre para apartar un archivo en uso.
+fn nombre_viejo(p: &Path) -> PathBuf {
+    let con = |s: &str| PathBuf::from(format!("{}{s}", p.display()));
+    (0..20).map(|n| con(&format!(".{n}.viejo"))).find(|p| !p.exists() || std::fs::remove_file(p).is_ok()).unwrap_or(con(".viejo"))
+}
+
 /// Cambia un archivo aunque esté en uso: Windows deja renombrar un .exe abierto, pero no pisarlo.
 fn poner(destino: &Path, datos: &[u8]) -> std::io::Result<()> {
     if std::fs::read(destino).is_ok_and(|d| d == datos) {
@@ -40,7 +49,7 @@ fn poner(destino: &Path, datos: &[u8]) -> std::io::Result<()> {
     let con = |s: &str| PathBuf::from(format!("{}{s}", destino.display()));
     let nuevo = con(".nuevo");
     std::fs::write(&nuevo, datos)?;
-    let viejo = (0..20).map(|n| con(&format!(".{n}.viejo"))).find(|p| !p.exists() || std::fs::remove_file(p).is_ok()).unwrap_or(con(".viejo"));
+    let viejo = nombre_viejo(destino);
     let habia = destino.exists();
     if habia {
         if let Err(e) = std::fs::rename(destino, &viejo) {
@@ -69,10 +78,10 @@ fn poner_todo(dir: &Path) -> std::result::Result<(), String> {
     Ok(())
 }
 
-fn leer(nombre: PCWSTR) -> Option<String> {
+fn leer(clave: PCWSTR, nombre: PCWSTR) -> Option<String> {
     let mut b = [0u16; 1024];
     let mut n = 2048;
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, CLAVE, nombre, RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)).ok().ok()? };
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, clave, nombre, RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as _), Some(&mut n)).ok().ok()? };
     Some(String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
 }
 
@@ -88,7 +97,7 @@ fn numero(nombre: PCWSTR, v: u32) {
 /// Para que salga en «Aplicaciones» de Windows y se pueda desinstalar desde ahí.
 fn registrar(dir: &Path) {
     let exe = dir.join(EXE).display().to_string();
-    texto(w!("DisplayName"), "Recortador de Clips");
+    texto(w!("DisplayName"), "Zaz");
     texto(w!("DisplayVersion"), env!("CARGO_PKG_VERSION"));
     texto(w!("DisplayIcon"), &exe);
     texto(w!("InstallLocation"), &dir.display().to_string());
@@ -100,7 +109,7 @@ fn registrar(dir: &Path) {
 
 unsafe fn acceso(en: &windows::core::GUID, dir: &Path) -> Result<()> {
     let p = SHGetKnownFolderPath(en, KNOWN_FOLDER_FLAG(0), None)?;
-    let lnk = PathBuf::from(p.to_string()?).join("Recortador de Clips.lnk");
+    let lnk = PathBuf::from(p.to_string()?).join("Zaz.lnk");
     CoTaskMemFree(Some(p.0 as _));
     let s: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
     s.SetPath(&HSTRING::from(dir.join(EXE).as_os_str()))?;
@@ -109,33 +118,93 @@ unsafe fn acceso(en: &windows::core::GUID, dir: &Path) -> Result<()> {
     s.cast::<IPersistFile>()?.Save(&HSTRING::from(lnk.as_os_str()), true)
 }
 
+/// Pasa a Zaz lo que quedaba con el nombre anterior: accesos directos, registro y el .exe.
+unsafe fn mudar(dir: &Path) -> Result<()> {
+    let viejo = dir.join(EXE_VIEJO);
+    if !viejo.is_file() {
+        return Ok(());
+    }
+    let barra = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar"));
+    let mut sitios = vec![(None, barra.unwrap_or_default())];
+    for en in [&FOLDERID_Desktop, &FOLDERID_Programs] {
+        let p = SHGetKnownFolderPath(en, KNOWN_FOLDER_FLAG(0), None)?;
+        sitios.push((Some(en), PathBuf::from(p.to_string()?)));
+        CoTaskMemFree(Some(p.0 as _));
+    }
+    for (en, sitio) in sitios {
+        for lnk in std::fs::read_dir(sitio).into_iter().flatten().flatten().map(|e| e.path()) {
+            if !lnk.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk")) {
+                continue;
+            }
+            let s: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            let f = s.cast::<IPersistFile>()?;
+            let mut b = [0u16; 1024];
+            if f.Load(&HSTRING::from(lnk.as_os_str()), STGM_READWRITE).is_err() || s.GetPath(&mut b, std::ptr::null_mut(), 0).is_err() {
+                continue;
+            }
+            let a = String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0).unwrap_or(0)]);
+            if a.to_lowercase() != viejo.display().to_string().to_lowercase() {
+                continue;
+            }
+            match en {
+                Some(en) => {
+                    acceso(en, dir)?;
+                    let _ = std::fs::remove_file(&lnk);
+                }
+                // El de la barra de tareas se cambia ahí mismo, para que siga anclado.
+                None => {
+                    let exe = HSTRING::from(dir.join(EXE).as_os_str());
+                    s.SetPath(&exe)?;
+                    s.SetIconLocation(&exe, 0)?;
+                    f.Save(PCWSTR::null(), true)?;
+                }
+            }
+        }
+    }
+    if leer(CLAVE_VIEJA, w!("InstallLocation")).is_some_and(|d| Path::new(&d) == dir) {
+        registrar(dir);
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, CLAVE_VIEJA);
+    }
+    // Puede seguir abierto: se aparta y lo borra Zaz al arrancar.
+    let aparte = nombre_viejo(&viejo);
+    if std::fs::rename(&viejo, &aparte).is_ok() {
+        let _ = std::fs::remove_file(&aparte);
+    }
+    Ok(())
+}
+
 fn main() {
     let a: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let actualizar = a.first().is_some_and(|x| x == "--actualizar");
     unsafe {
         // Dos a la vez se pisarían los archivos.
-        let _m = CreateMutexW(None, true, w!("RecortadorDeClipsInstalador"));
+        let _m = CreateMutexW(None, true, w!("ZazInstalador"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             std::process::exit(2);
         }
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         if actualizar {
             let Some(dir) = a.get(1).map(PathBuf::from) else { std::process::exit(3) };
             let bien = poner_todo(&dir).is_ok();
-            if bien && leer(w!("InstallLocation")).is_some_and(|d| Path::new(&d) == dir) {
+            if bien {
+                let _ = mudar(&dir);
+            }
+            if bien && leer(CLAVE, w!("InstallLocation")).is_some_and(|d| Path::new(&d) == dir) {
                 texto(w!("DisplayVersion"), env!("CARGO_PKG_VERSION"));
             }
             std::process::exit(if bien { 0 } else { 1 });
         }
         // Si ya estaba instalado, en la misma carpeta.
-        let dir = leer(w!("InstallLocation")).map(PathBuf::from).filter(|d| d.join(EXE).is_file()).unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Programs").join("Recortador de Clips")
+        let antes = |clave, exe| leer(clave, w!("InstallLocation")).map(PathBuf::from).filter(|d| d.join(exe).is_file());
+        let dir = antes(CLAVE, EXE).or_else(|| antes(CLAVE_VIEJA, EXE_VIEJO)).unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Programs").join("Zaz")
         });
         if let Err(e) = poner_todo(&dir) {
-            MessageBoxW(None, &HSTRING::from(e), w!("Recortador de Clips"), MB_ICONERROR);
+            MessageBoxW(None, &HSTRING::from(e), w!("Zaz"), MB_ICONERROR);
             std::process::exit(1);
         }
         registrar(&dir);
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let _ = mudar(&dir);
         for en in [&FOLDERID_Desktop, &FOLDERID_Programs] {
             let _ = acceso(en, &dir);
         }
