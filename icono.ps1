@@ -1,4 +1,4 @@
-﻿# Dibuja recortador.ico (luna y montañas) y lo mete en el .exe:  icono.ps1 -Exe ruta.exe
+# Dibuja el icono (una Z partida de un tajo, como un rayo) y lo mete en el .exe:  icono.ps1 -Exe ruta.exe
 param([Parameter(Mandatory)][string]$Exe)
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace Rc -Name Res -MemberDefinition @"
@@ -11,13 +11,13 @@ function New-Icon([int]$n) {
     $b = New-Object Drawing.Bitmap ($n * 4), ($n * 4); $g = [Drawing.Graphics]::FromImage($b)
     $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'Half'; $g.ScaleTransform($n / 64, $n / 64)
     $q = New-Object Drawing.Drawing2D.GraphicsPath
-    foreach ($a in (4, 4, 180), (208, 4, 270), (208, 208, 0), (4, 208, 90)) { $q.AddArc([float]$a[0], [float]$a[1], [float]44, [float]44, [float]$a[2], [float]90) }
+    foreach ($a in (4, 4, 180), (200, 4, 270), (200, 200, 0), (4, 200, 90)) { $q.AddArc([float]$a[0], [float]$a[1], [float]52, [float]52, [float]$a[2], [float]90) }
     $q.CloseFigure()
     $g.FillPath((New-Object Drawing.Drawing2D.LinearGradientBrush ([Drawing.PointF]::new(0, 0)), ([Drawing.PointF]::new(0, 256)), (Get-Color '#0A1226'), (Get-Color '#26396F')), $q)
-    $g.SetClip($q)
-    $g.FillEllipse((New-Object Drawing.SolidBrush (Get-Color '#F1EDE0')), 138, 36, 74, 74)
-    $g.FillPolygon((New-Object Drawing.SolidBrush (Get-Color '#8FA2D0')), [Drawing.PointF[]]@([Drawing.PointF]::new(-10, 260), [Drawing.PointF]::new(92, 98), [Drawing.PointF]::new(196, 260)))
-    $g.FillPolygon((New-Object Drawing.SolidBrush (Get-Color '#CFD8EC')), [Drawing.PointF[]]@([Drawing.PointF]::new(84, 260), [Drawing.PointF]::new(176, 134), [Drawing.PointF]::new(270, 260)))
+    $z = New-Object Drawing.Drawing2D.LinearGradientBrush ([Drawing.PointF]::new(0, 40)), ([Drawing.PointF]::new(0, 216)), (Get-Color '#FFE9B0'), (Get-Color '#FF9A5C')
+    foreach ($m in (62, 42, 220, 42, 150, 127, 80, 147, 121, 88, 43, 88), (176, 109, 135, 168, 213, 168, 194, 214, 36, 214, 106, 129)) {
+        $g.FillPolygon($z, [Drawing.PointF[]]@(for ($i = 0; $i -lt 12; $i += 2) { [Drawing.PointF]::new($m[$i], $m[$i + 1]) }))
+    }
     $g.Dispose()
     $o = New-Object Drawing.Bitmap $n, $n; $g = [Drawing.Graphics]::FromImage($o)
     $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'Half'; $g.DrawImage($b, 0, 0, $n, $n); $g.Dispose(); $b.Dispose()

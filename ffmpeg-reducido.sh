@@ -1,5 +1,5 @@
 #!/bin/bash
-# FFmpeg con solo lo que usa el Recortador. En MSYS2 (UCRT64), desde la carpeta que tiene
+# FFmpeg con solo lo que usa Zaz. En MSYS2 (UCRT64), desde la carpeta que tiene
 # ffmpeg-9.0.3, x264-stable y nv-codec-headers-n13.0.19.1.
 # Paquetes: make diffutils mingw-w64-ucrt-x86_64-{gcc,nasm,pkgconf,dav1d,zlib}
 set -e

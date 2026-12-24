@@ -1,6 +1,6 @@
 [package]
-name = "recortador"
-version = "1.1.0"
+name = "zaz"
+version = "1.2.0"
 edition = "2021"
 
 [features]
@@ -37,6 +37,7 @@ features = [
   "Win32_Security",
   "Win32_Security_Cryptography",
   "Win32_Storage_Compression",
+  "Win32_Storage_FileSystem",
   "Win32_System_JobObjects",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",

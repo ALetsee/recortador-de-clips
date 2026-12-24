@@ -1,8 +1,8 @@
-# Recortador de Clips
+# Zaz
 
 Programa para Windows, hecho en Rust, que recorta y comprime grabaciones de horas sin subirlas ni copiarlas: el video se abre al momento desde donde está.
 
-![Ventana del Recortador de Clips con un clip de 25 segundos ya guardado](captura.png)
+![Ventana de Zaz con un clip de 25 segundos ya guardado](captura.png)
 
 ## Qué hace
 
@@ -17,14 +17,14 @@ Programa para Windows, hecho en Rust, que recorta y comprime grabaciones de hora
 
 ## Instalar
 
-1. Descarga **Instalar-Recortador-de-Clips.exe** de la [última versión](https://github.com/ALetsee/recortador-de-clips/releases/latest).
+1. Descarga **Instalar-Zaz.exe** de la [última versión](https://github.com/ALetsee/zaz/releases/latest).
 2. Ábrelo. Instala todo (también FFmpeg), crea los accesos directos y abre el programa.
 
 No pide permisos de administrador. Como el instalador no está firmado, Windows puede mostrar un aviso la primera vez: «Más información» → «Ejecutar de todas formas».
 
 **Se actualiza solo:** al abrirse mira si hay una versión nueva en este repositorio, la descarga, comprueba su huella SHA-256 y la deja lista para la próxima vez que lo abras. No envía ningún dato tuyo ni de tus videos.
 
-Para quitarlo: Configuración de Windows → Aplicaciones → Recortador de Clips.
+Para quitarlo: Configuración de Windows → Aplicaciones → Zaz.
 
 ## Compilar
 
