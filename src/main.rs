@@ -2,6 +2,7 @@
 #![allow(static_mut_refs)]
 //! Recortador de Clips: abre el video donde está, sin subirlo ni copiarlo.
 
+mod actualizar;
 mod lienzo;
 mod motor;
 mod video;
@@ -125,6 +126,8 @@ enum Msg {
     Avance(usize, String, f32),
     Fin(usize, std::result::Result<(PathBuf, u64), String>),
     FinLote,
+    /// Quedó puesta esa versión nueva.
+    Nueva(String),
 }
 
 enum Estado {
@@ -203,6 +206,7 @@ struct App {
     todo: bool,
     // Exportar
     mb: f64,
+    nueva: Option<String>,
     /// Falta que elija si mantiene los fps o los baja.
     pregunta: bool,
     trabajo: Option<Trabajo>,
@@ -480,6 +484,7 @@ impl App {
                     }
                 }
                 Msg::FinLote => self.trabajo = None,
+                Msg::Nueva(v) => self.nueva = Some(v),
                 _ => {}
             }
         }
@@ -784,7 +789,11 @@ impl App {
 
     fn pie(&mut self, l: &Lienzo, w: f32, h: f32) {
         let y = h - 40.0;
-        l.texto("Los clips terminados se guardan en la misma carpeta que el video original.", R(24.0, y, w - 400.0, 28.0), L::Chico, MUT, 1.0, Al::Izq);
+        let (s, c) = match &self.nueva {
+            Some(v) => (format!("Ya se instaló la versión {v}: la verás la próxima vez que abras el programa."), OK),
+            None => (format!("Los clips terminados se guardan en la misma carpeta que el video original.  ·  Versión {}", actualizar::VERSION), MUT),
+        };
+        l.texto(&s, R(24.0, y, w - 220.0, 28.0), L::Chico, c, 1.0, Al::Izq);
         if self.carpeta.is_some() {
             self.boton(l, R(w - 20.0 - 140.0, y, 140.0, 28.0), ic::CARPETA, "Abrir carpeta", Act::Carpeta, true, false);
         }
@@ -1759,6 +1768,10 @@ unsafe extern "system" fn ventana(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
 fn main() -> Result<()> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        if std::env::args_os().nth(1).is_some_and(|a| a == "--desinstalar") {
+            actualizar::desinstalar();
+            return Ok(());
+        }
         atar_hijos();
         std::thread::spawn(motor::limpia);
         CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
@@ -1799,12 +1812,19 @@ fn main() -> Result<()> {
             player: None, se_ve: false, viendo: false, salto: 5, vol: 1.0, mudo: false, vel: 1.0, completa: None,
             foto: None, foto_datos: None, foto_t: 0.0, foto_en_curso: false, foto_otra: false,
             campo: None, texto: String::new(), cursor: 0, todo: false,
-            mb: 10.0, pregunta: false, trabajo: None, hecho: None, copiado: None, filas: vec![], baja: 0.0, en_lote: false, a_mp4: false,
+            mb: 10.0, nueva: None, pregunta: false, trabajo: None, hecho: None, copiado: None, filas: vec![], baja: 0.0, en_lote: false, a_mp4: false,
         };
         a.cargar();
         if a.ff.is_none() {
             a.error = Some("Falta ffmpeg.exe junto al programa: sin él no se puede exportar.".into());
         }
+        let (tx, h) = (a.tx.clone(), hwnd.0 as isize);
+        std::thread::spawn(move || {
+            if let Some(v) = actualizar::buscar() {
+                let _ = tx.send(Msg::Nueva(v));
+                despierta(h);
+            }
+        });
         APP = Some(a);
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         // «Abrir con» o soltar un video sobre el icono.
