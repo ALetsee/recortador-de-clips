@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 #![allow(static_mut_refs)]
-//! Recortador de Clips: abre el video donde está, sin subirlo ni copiarlo.
+//! Zaz: abre el video donde está, sin subirlo ni copiarlo.
 
 mod actualizar;
 mod lienzo;
@@ -770,15 +770,14 @@ impl App {
     }
 
     fn cabecera(&mut self, l: &Lienzo, w: f32) {
-        // Marca: luna y montañas.
-        l.circulo(43.0, 27.0, 6.5, 0xf1ede0, 1.0);
-        for (x, y, k, c) in [(34.0, 44.0, 12.0, 0x9fb0d8), (45.0, 44.0, 9.0, LUNA)] {
-            for n in 0..(k as i32 * 2) {
-                let d = n as f32 / 2.0;
-                l.linea(x - d, y - k + d * 1.1, x + d, y - k + d * 1.1, c, 1.0, 0.7);
-            }
+        // Marca: una Z partida de un tajo, como un rayo. Los mismos puntos que en icono.ps1.
+        for z in [
+            [(62.0, 42.0), (220.0, 42.0), (150.0, 127.0), (80.0, 147.0), (121.0, 88.0), (43.0, 88.0)],
+            [(176.0, 109.0), (135.0, 168.0), (213.0, 168.0), (194.0, 214.0), (36.0, 214.0), (106.0, 129.0)],
+        ] {
+            l.poligono(&z.map(|(x, y)| (17.0 + x * 0.17, 11.5 + y * 0.17)), 18.0, 48.0, 0xffe9b0, 0xff9a5c);
         }
-        l.texto("Recortador de Clips", R(64.0, 12.0, 260.0, 42.0), L::Titulo, TXT, 1.0, Al::Izq);
+        l.texto("Zaz", R(64.0, 12.0, 260.0, 42.0), L::Titulo, TXT, 1.0, Al::Izq);
         if self.vista != Vista::Inicio {
             let libre = !self.ocupado();
             self.boton(l, R(w - 20.0 - 156.0, 14.0, 156.0, 38.0), ic::VARIOS, "Varios clips", Act::AbrirVarios, libre, false);
@@ -1736,7 +1735,7 @@ unsafe extern "system" fn ventana(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
         WM_VIDEO => a.evento_video(wp.0 as i32),
         WM_MSG => a.mensajes(),
         WM_CLOSE => {
-            if a.ocupado() && MessageBoxW(h, w!("Todavía se está procesando un video. ¿Cerrar y cancelarlo?"), w!("Recortador de Clips"), MB_YESNO | MB_ICONQUESTION) != IDYES {
+            if a.ocupado() && MessageBoxW(h, w!("Todavía se está procesando un video. ¿Cerrar y cancelarlo?"), w!("Zaz"), MB_YESNO | MB_ICONQUESTION) != IDYES {
                 return LRESULT(0);
             }
             let _ = DestroyWindow(h);
@@ -1777,9 +1776,9 @@ fn main() -> Result<()> {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
         let inst: HINSTANCE = GetModuleHandleW(None)?.into();
         let icono = LoadIconW(inst, PCWSTR(1 as _)).unwrap_or_default();
-        let c = WNDCLASSW { lpfnWndProc: Some(ventana), hInstance: inst, hIcon: icono, lpszClassName: w!("RecortadorDeClips"), style: CS_DBLCLKS, ..Default::default() };
+        let c = WNDCLASSW { lpfnWndProc: Some(ventana), hInstance: inst, hIcon: icono, lpszClassName: w!("Zaz"), style: CS_DBLCLKS, ..Default::default() };
         RegisterClassW(&c);
-        let c = WNDCLASSW { lpfnWndProc: Some(hijo), hInstance: inst, lpszClassName: w!("RecortadorVideo"), style: CS_DBLCLKS, hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0), hCursor: LoadCursorW(None, IDC_HAND)?, ..Default::default() };
+        let c = WNDCLASSW { lpfnWndProc: Some(hijo), hInstance: inst, lpszClassName: w!("ZazVideo"), style: CS_DBLCLKS, hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0), hCursor: LoadCursorW(None, IDC_HAND)?, ..Default::default() };
         RegisterClassW(&c);
 
         // Ventana centrada, sin pasarse de la pantalla.
@@ -1788,10 +1787,10 @@ fn main() -> Result<()> {
         SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut t as *mut _ as _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0))?;
         let (an, al) = (((1280.0 * k) as i32).min(t.right - t.left), ((900.0 * k) as i32).min(t.bottom - t.top));
         let hwnd = CreateWindowExW(
-            WS_EX_ACCEPTFILES, w!("RecortadorDeClips"), w!("Recortador de Clips"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+            WS_EX_ACCEPTFILES, w!("Zaz"), w!("Zaz"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             t.left + (t.right - t.left - an) / 2, t.top + (t.bottom - t.top - al) / 2, an, al, None, None, inst, None,
         )?;
-        let vhwnd = CreateWindowExW(WS_EX_ACCEPTFILES, w!("RecortadorVideo"), w!(""), WS_CHILD, 0, 0, 10, 10, hwnd, None, inst, None)?;
+        let vhwnd = CreateWindowExW(WS_EX_ACCEPTFILES, w!("ZazVideo"), w!(""), WS_CHILD, 0, 0, 10, 10, hwnd, None, inst, None)?;
         // Si se abre como administrador, que igual se pueda arrastrar desde el explorador de archivos.
         for v in [hwnd, vhwnd] {
             for m in [WM_DROPFILES, WM_COPYDATA, 0x49] {

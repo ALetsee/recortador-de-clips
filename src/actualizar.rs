@@ -13,12 +13,14 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const EXE: &str = "Recortador de Clips.exe";
+const EXE: &str = "Zaz.exe";
+/// Cómo se llamaba hasta la 1.1.0.
+const EXE_VIEJO: &str = "Recortador de Clips.exe";
 const SIN_VENTANA: u32 = 0x0800_0000;
-/// Con RECORTADOR_ORIGEN al compilar se prueba contra un servidor propio.
-const ORIGEN: &str = match option_env!("RECORTADOR_ORIGEN") {
+/// Con ZAZ_ORIGEN al compilar se prueba contra un servidor propio.
+const ORIGEN: &str = match option_env!("ZAZ_ORIGEN") {
     Some(s) => s,
-    None => "https://github.com/ALetsee/recortador-de-clips/releases/latest/download",
+    None => "https://github.com/ALetsee/zaz/releases/latest/download",
 };
 
 /// Cierra solo los identificadores de WinHTTP.
@@ -39,7 +41,7 @@ fn bajar(url: &str, maximo: usize) -> Option<Vec<u8>> {
         None => (servidor, if segura { 443 } else { 80 }),
     };
     unsafe {
-        let s = H(WinHttpOpen(w!("RecortadorDeClips"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0));
+        let s = H(WinHttpOpen(w!("Zaz"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0));
         if s.0.is_null() {
             return None;
         }
@@ -95,7 +97,7 @@ fn mas_nueva<'a>(t: &'a str, actual: &str) -> Option<(&'a str, &'a str)> {
 fn limpia(dir: &Path) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
-        if n.ends_with(".viejo") && (n.starts_with(EXE) || n.starts_with("ffmpeg.exe")) {
+        if n.ends_with(".viejo") && ([EXE, EXE_VIEJO, "ffmpeg.exe"].iter().any(|p| n.starts_with(p))) {
             let _ = std::fs::remove_file(e.path());
         }
     }
@@ -116,11 +118,11 @@ pub fn buscar() -> Option<String> {
     let prueba = dir.join(format!("actualizar-{}.tmp", std::process::id()));
     std::fs::write(&prueba, b"").ok()?;
     let _ = std::fs::remove_file(&prueba);
-    let d = bajar(&format!("{ORIGEN}/Instalar-Recortador-de-Clips.exe"), 200 << 20)?;
+    let d = bajar(&format!("{ORIGEN}/Instalar-Zaz.exe"), 200 << 20)?;
     if sha256(&d)? != huella.to_lowercase() {
         return None;
     }
-    let p = std::env::temp_dir().join(format!("recortador-{version}-{}.exe", std::process::id()));
+    let p = std::env::temp_dir().join(format!("zaz-{version}-{}.exe", std::process::id()));
     let _ = std::fs::remove_file(&p);
     std::fs::File::create_new(&p).ok()?.write_all(&d).ok()?;
     let r = std::process::Command::new(&p).arg("--actualizar").arg(dir).status();
@@ -139,22 +141,22 @@ fn carpeta(id: &windows::core::GUID) -> Option<PathBuf> {
 
 /// Lo llama «Aplicaciones» de Windows. Borra solo los archivos del programa.
 pub fn desinstalar() {
-    let titulo = w!("Recortador de Clips");
+    let titulo = w!("Zaz");
     unsafe {
-        if MessageBoxW(None, w!("¿Quitar Recortador de Clips de esta PC?\n\nTus videos y tus clips no se tocan."), titulo, MB_YESNO | MB_ICONQUESTION) != IDYES {
+        if MessageBoxW(None, w!("¿Quitar Zaz de esta PC?\n\nTus videos y tus clips no se tocan."), titulo, MB_YESNO | MB_ICONQUESTION) != IDYES {
             return;
         }
-        while FindWindowW(w!("RecortadorDeClips"), PCWSTR::null()).is_ok() {
-            if MessageBoxW(None, w!("Cierra primero el Recortador de Clips y presiona Reintentar."), titulo, MB_RETRYCANCEL | MB_ICONWARNING) != IDRETRY {
+        while FindWindowW(w!("Zaz"), PCWSTR::null()).is_ok() {
+            if MessageBoxW(None, w!("Cierra primero Zaz y presiona Reintentar."), titulo, MB_RETRYCANCEL | MB_ICONWARNING) != IDRETRY {
                 return;
             }
         }
         for id in [&FOLDERID_Desktop, &FOLDERID_Programs] {
             if let Some(d) = carpeta(id) {
-                let _ = std::fs::remove_file(d.join("Recortador de Clips.lnk"));
+                let _ = std::fs::remove_file(d.join("Zaz.lnk"));
             }
         }
-        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RecortadorDeClips"));
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Zaz"));
     }
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(dir) = exe.parent() else { return };

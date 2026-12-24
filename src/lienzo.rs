@@ -127,6 +127,24 @@ impl Lienzo {
         }
     }
 
+    /// Figura cerrada con un degradado de `y0` a `y1`.
+    pub fn poligono(&self, p: &[(f32, f32)], y0: f32, y1: f32, c0: u32, c1: u32) {
+        let _: Result<()> = (|| unsafe {
+            let g = self.rt.GetFactory()?.CreatePathGeometry()?;
+            let s = g.Open()?;
+            s.BeginFigure(pt(p[0].0, p[0].1), D2D1_FIGURE_BEGIN_FILLED);
+            for q in &p[1..] {
+                s.AddLine(pt(q.0, q.1));
+            }
+            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+            s.Close()?;
+            let d = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: pt(0.0, y0), endPoint: pt(0.0, y1) };
+            let b = self.rt.CreateLinearGradientBrush(&d, None, &self.tramos(&[(0.0, c0, 1.0), (1.0, c1, 1.0)])?)?;
+            self.rt.FillGeometry(&g, &b, None);
+            Ok(())
+        })();
+    }
+
     /// Texto en una línea, centrado en vertical y con puntos suspensivos si no cabe.
     pub fn texto(&self, s: &str, r: R, l: L, c: u32, a: f32, al: Al) {
         self.escribir(s, r, l, c, a, al, false)

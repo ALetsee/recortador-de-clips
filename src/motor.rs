@@ -292,7 +292,7 @@ pub fn limpia() {
         let n = e.file_name().to_string_lossy().into_owned();
         // Los de hace menos de un día pueden ser de otra ventana que sigue trabajando.
         let viejo = e.metadata().ok().and_then(|m| m.modified().ok()?.elapsed().ok()).is_some_and(|t| t.as_secs() > 86400);
-        if viejo && n.starts_with("recortador-") && n.contains("-0.log") {
+        if viejo && n.starts_with("zaz-") && n.contains("-0.log") {
             let _ = std::fs::remove_file(e.path());
         }
     }
@@ -323,7 +323,7 @@ pub fn exportar_en(ff: &Path, p: &Pedido, ctl: &Control, avisa: &dyn Fn(&str, f3
     };
     // Reserva el nombre y avisa claro si ahí no se puede escribir.
     std::fs::File::create_new(&out).map_err(|e| format!("No puedo guardar en la carpeta del video ({}): {e}", dir.display()))?;
-    let registro = std::env::temp_dir().join(format!("recortador-{}-{:p}", std::process::id(), ctl));
+    let registro = std::env::temp_dir().join(format!("zaz-{}-{:p}", std::process::id(), ctl));
     let r = trabajar(&Tarea { ff, ctl, dur: b - a, avisa }, p, a, &out, &registro);
     // Los registros de las dos pasadas ya no sirven.
     for s in ["-0.log", "-0.log.mbtree", "-0.log.temp", "-0.log.mbtree.temp"] {
